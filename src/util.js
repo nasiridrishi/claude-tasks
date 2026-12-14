@@ -67,3 +67,21 @@ export async function safeEqual(a, b) {
   for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return diff === 0;
 }
+
+// The moment a day starts in the configured time zone, as a UTC ISO time, so that "since today"
+// matches the stored UTC timestamps.
+export function startOfDay(env, date) {
+  const zone = env.TIMEZONE || 'UTC', guess = Date.parse(date + 'T00:00:00Z');
+  const offset = (ms) => {
+    try {
+      const p = {};
+      for (const x of new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms))) p[x.type] = Number(x.value);
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+    } catch (e) {
+      return 0;
+    }
+  };
+  // Twice, so a day on which the clocks change still lands on its own midnight.
+  const first = guess - offset(guess);
+  return new Date(guess - offset(first)).toISOString();
+}

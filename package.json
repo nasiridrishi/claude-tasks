@@ -7,9 +7,12 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/run-local.mjs"
+    "test": "node test/dates.mjs && node test/units.mjs && node test/markdown.mjs && node test/run-local.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"
+  },
+  "bin": {
+    "delta": "bin/delta.mjs"
   }
 }

@@ -4,20 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
 <title>{{title}}</title>
 <style>
-:root { color-scheme: light dark; }
-body { font: 16px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
-main { width: min(24rem, 90vw); }
-h1 { font-size: 1.3rem; }
-input[type=password] { display: block; width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; margin: .3rem 0 1rem; }
-button { font: inherit; padding: .55rem 1.1rem; cursor: pointer; }
-.error { color: #c62828; }
-@media (prefers-color-scheme: dark) { .error { color: #ef9a9a; } }
+:root {
+  color-scheme: dark;
+  --bg: #08090a; --panel: #0f1011; --line: rgba(255, 255, 255, .08); --line-hi: rgba(255, 255, 255, .14);
+  --text: #f7f8f8; --text-2: #8a8f98; --text-3: #62666d; --accent: #5e6ad2; --accent-hi: #828fff; --red: #eb5757;
+  --e-soft: cubic-bezier(.2, .9, .3, 1.05); --e-lead: cubic-bezier(.2, .9, .3, 1.1); --e-fade: cubic-bezier(.2, .8, .2, 1);
+}
+/* Sampled from damped springs: soft (260, 24) for the card, lead (620, 36) for the press states. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --e-soft: linear(0, 0.042, 0.145, 0.271, 0.412, 0.54, 0.662, 0.759, 0.842, 0.904, 0.952, 0.984, 1.007, 1.02, 1.026, 1.029, 1.028, 1.025, 1.022, 1.018, 1.014, 1.01, 1.007, 1.005, 1.003, 1.002, 1);
+    --e-lead: linear(0, 0.046, 0.149, 0.27, 0.41, 0.545, 0.666, 0.769, 0.852, 0.911, 0.96, 0.994, 1.016, 1.028, 1.034, 1.035, 1.033, 1.029, 1.024, 1.02, 1.015, 1.011, 1.008, 1.005, 1.003, 1.001, 1);
+  }
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; background: var(--bg); color: var(--text); font: 14px/1.5 "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+/* One soft light above the card, the only decoration on the page. */
+body::before { content: ""; position: absolute; left: 50%; top: 50%; width: 720px; height: 520px; margin: -400px 0 0 -360px; background: radial-gradient(closest-side, rgba(94, 106, 210, .2), rgba(94, 106, 210, .05) 55%, transparent); pointer-events: none; animation: glow .9s var(--e-fade) both; }
+main { position: relative; width: 100%; max-width: 372px; padding: 30px 28px 26px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, #131416, var(--panel) 46%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 24px 60px -20px rgba(0, 0, 0, .8); animation: rise .5s var(--e-soft) both; }
+main:has(.error:not(:empty)) { animation: rise .5s var(--e-soft) both, shake .42s .12s cubic-bezier(.3, .6, .4, 1) both; }
+.logo { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 20px; border-radius: 10px; background: linear-gradient(140deg, #8a94f0, #5e6ad2 55%, #4852b0); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 6px 18px -6px rgba(94, 106, 210, .7); }
+.logo svg { display: block; }
+.logo path { stroke-dasharray: 1; animation: draw .5s .3s var(--e-soft) both; }
+h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -.022em; }
+p { margin: 0 0 10px; color: var(--text-2); overflow-wrap: anywhere; }
+p:empty { display: none; }
+p b { color: var(--text); font-weight: 500; }
+.error { padding: 8px 10px; border: 1px solid rgba(235, 87, 87, .3); border-radius: 8px; background: rgba(235, 87, 87, .08); color: #f08a8a; font-size: 13px; }
+form { margin: 18px 0 0; }
+label { display: block; color: var(--text-2); font-size: 12px; font-weight: 500; }
+input[type=password] { display: block; width: 100%; height: 38px; margin: 7px 0 18px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; letter-spacing: .08em; transition: border-color .2s var(--e-fade), box-shadow .25s var(--e-fade), background-color .2s var(--e-fade); }
+input[type=password]:hover { border-color: var(--line-hi); }
+input[type=password]:focus { outline: none; border-color: var(--accent); background: rgba(0, 0, 0, .5); box-shadow: 0 0 0 3px rgba(94, 106, 210, .25); }
+button { height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .4); color: #fff; font: inherit; font-weight: 500; cursor: pointer; transition: background-color .2s var(--e-fade), border-color .2s var(--e-fade), color .2s var(--e-fade), transform .32s var(--e-lead); }
+button:hover { background: #6c78e0; }
+button:active { transform: scale(.97); transition-duration: .2s, .2s, .2s, .06s; }
+button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+/* Sign in is the only action on its form, so it spans the card. Approve and Cancel sit side by side. */
+button:only-of-type { width: 100%; }
+button[value=deny] { margin-left: 6px; border-color: var(--line); background: transparent; box-shadow: none; color: var(--text-2); }
+button[value=deny]:hover { border-color: var(--line-hi); background: rgba(255, 255, 255, .05); color: var(--text); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@keyframes glow { from { opacity: 0; transform: scale(.9); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* A wrong password gets one short damped shake. */
+@keyframes shake { 0%, 100% { translate: 0; } 18% { translate: -7px; } 38% { translate: 5px; } 58% { translate: -3px; } 78% { translate: 1.5px; } }
+@media (prefers-reduced-motion: reduce) {
+  main, main:has(.error:not(:empty)), body::before, .logo path { animation: none; }
+  button, input[type=password] { transition: none; }
+}
 </style>
 </head>
 <body>
 <main>
+<span class="logo" aria-hidden="true"><svg viewBox="0 0 16 16" width="18" height="18"><path d="M3.6 8.4l2.9 2.9 5.9-6.6" pathLength="1" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
 <h1>{{title}}</h1>
 <p>{{intro}}</p>
 <p class="error" role="alert">{{error}}</p>

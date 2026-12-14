@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS projects (
   archived INTEGER NOT NULL DEFAULT 0,
   next_number INTEGER NOT NULL DEFAULT 1,    -- next task number in this project
   linear_id TEXT UNIQUE,                     -- Linear team or project this maps to, if any
+  -- JSON: the project's rules, day capacity and Linear mirror mode
+  settings TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -28,6 +30,13 @@ CREATE TABLE IF NOT EXISTS tasks (
   linear_id TEXT UNIQUE,                     -- Linear issue UUID
   linear_identifier TEXT UNIQUE,             -- Linear issue key, e.g. ENG-123
   meta TEXT,                                 -- JSON: anything else kept from an import
+  -- Minutes.
+  estimate INTEGER,
+  -- Who a blocked task waits on, and since when (YYYY-MM-DD).
+  waiting_on TEXT,
+  waiting_since TEXT,
+  -- The last time import_tasks wrote this task from Linear.
+  synced_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   started_at TEXT,
@@ -56,6 +65,43 @@ CREATE TABLE IF NOT EXISTS activity (
   at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS activity_task ON activity(task_id);
+
+-- Records a task points at: emails, chats, Jira or GitLab items, meetings, facts.
+-- ref_key is the id in upper case, so a lookup by id ignores case.
+CREATE TABLE IF NOT EXISTS task_links (
+  id INTEGER PRIMARY KEY,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  -- email, chat, jira, gitlab, meeting, fact, ...
+  kind TEXT NOT NULL,
+  -- The id as written, e.g. EM-741.
+  ref TEXT NOT NULL,
+  ref_key TEXT NOT NULL,
+  url TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (task_id, kind, ref_key)
+);
+CREATE INDEX IF NOT EXISTS task_links_ref ON task_links(ref_key);
+
+-- Documents: Markdown pages that belong to a project. Their ids are shown as DOC-<id>.
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  title TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',          -- Markdown
+  created_by TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS documents_project ON documents(project_id, updated_at);
+
+-- Which tasks a document is linked to.
+CREATE TABLE IF NOT EXISTS document_tasks (
+  document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  PRIMARY KEY (document_id, task_id)
+);
+CREATE INDEX IF NOT EXISTS document_tasks_task ON document_tasks(task_id);
 
 -- OAuth clients that registered themselves (dynamic client registration).
 CREATE TABLE IF NOT EXISTS oauth_clients (
