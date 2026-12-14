@@ -1,0 +1,15 @@
+{
+  "name": "claude-tasks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small task tracker on Cloudflare Workers and D1 with a remote MCP server, built for Claude to run.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/run-local.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

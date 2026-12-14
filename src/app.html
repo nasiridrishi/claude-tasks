@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tasks</title>
+<style>
+:root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 16%, Canvas); --soft: color-mix(in srgb, CanvasText 6%, Canvas); --muted: color-mix(in srgb, CanvasText 62%, Canvas); --hot: #c62828; --warm: #b45309; }
+@media (prefers-color-scheme: dark) { :root { --hot: #ef9a9a; --warm: #ffb74d; } }
+* { box-sizing: border-box; }
+body { font: 14px/1.45 system-ui, sans-serif; margin: 0; background: Canvas; color: CanvasText; }
+header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: Canvas; z-index: 1; }
+h1 { font-size: 1rem; margin: 0 .5rem 0 0; }
+select, input, button { font: inherit; padding: .3rem .5rem; }
+.grow { flex: 1; }
+#tabs { display: flex; flex-wrap: wrap; gap: .3rem; padding: .6rem 1rem 0; }
+#tabs button { border: 1px solid var(--line); background: none; color: inherit; border-radius: 999px; cursor: pointer; }
+#tabs button[aria-pressed=true] { background: CanvasText; color: Canvas; }
+#board { display: flex; gap: .75rem; padding: 1rem; overflow-x: auto; align-items: flex-start; }
+.col { flex: 0 0 17rem; background: var(--soft); border-radius: .5rem; padding: .5rem; }
+.col h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; margin: .2rem .3rem .5rem; color: var(--muted); }
+.card { display: block; width: 100%; text-align: left; background: Canvas; color: inherit; border: 1px solid var(--line); border-radius: .4rem; padding: .5rem; margin-bottom: .4rem; cursor: pointer; }
+.meta { display: flex; flex-wrap: wrap; gap: .5rem; font-size: .75rem; color: var(--muted); margin-top: .3rem; }
+.p-urgent, .late { color: var(--hot); font-weight: 600; }
+.p-high { color: var(--warm); font-weight: 600; }
+.wrap { overflow-x: auto; padding: 1rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+td button { border: 0; background: none; color: inherit; padding: 0; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+dialog { width: min(44rem, 94vw); border: 1px solid var(--line); border-radius: .6rem; padding: 1.2rem; }
+dialog h2 { font-size: 1.1rem; }
+dialog h3 { font-size: .8rem; text-transform: uppercase; color: var(--muted); margin: 1rem 0 .3rem; }
+dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: var(--soft); padding: .6rem; border-radius: .4rem; margin: .3rem 0; }
+.empty { padding: 2rem 1rem; color: var(--muted); }
+footer { padding: 1rem; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<header>
+<h1>Tasks</h1>
+<select id="status" aria-label="Status"></select>
+<select id="priority" aria-label="Priority"></select>
+<select id="due" aria-label="Due date"></select>
+<input id="q" type="search" placeholder="Search" aria-label="Search">
+<select id="view" aria-label="View"><option value="board">Board</option><option value="list">List</option></select>
+<span class="grow"></span>
+<form method="post" action="/logout"><button>Sign out</button></form>
+</header>
+<nav id="tabs" aria-label="Projects"></nav>
+<main id="main"><p class="empty">Loading</p></main>
+<footer><form method="post" action="/revoke-all" id="revoke"><button>Sign out everywhere and disconnect all apps</button></form></footer>
+<dialog id="detail"></dialog>
+<script nonce="__NONCE__">
+(function () {
+  var S = { projects: [], tasks: [], today: '', week: '', project: '' };
+  var LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', in_review: 'In review', blocked: 'Blocked', done: 'Done', canceled: 'Canceled' };
+  var OPEN = ['backlog', 'todo', 'in_progress', 'in_review', 'blocked'];
+  var RANK = { urgent: 1, high: 2, medium: 3, low: 4, none: 5 };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Builds an element. Text always goes in as text, never as HTML.
+  function h(tag, attrs) {
+    var e = document.createElement(tag), k, i;
+    for (k in attrs || {}) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    }
+    for (i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]);
+    return e;
+  }
+  function fill(id, list) {
+    list.forEach(function (o) { $(id).append(h('option', { value: o[0], text: o[1] })); });
+    $(id).addEventListener('change', render);
+  }
+  function api(path, opts) {
+    return fetch(path, opts).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; throw new Error('signed out'); }
+      return r.json();
+    });
+  }
+  function load() {
+    return api('/api/state').then(function (d) { S.projects = d.projects; S.tasks = d.tasks; S.today = d.today; S.week = d.week; render(); });
+  }
+  function isOpen(t) { return OPEN.indexOf(t.status) >= 0; }
+  function when(s) { return s.slice(0, 16).replace('T', ' '); }
+
+  function visible() {
+    var st = $('status').value, pr = $('priority').value, due = $('due').value, q = $('q').value.trim().toLowerCase();
+    return S.tasks.filter(function (t) {
+      if (S.project && t.project !== S.project) return false;
+      if (st === 'open' ? !isOpen(t) : st !== 'all' && t.status !== st) return false;
+      if (pr && t.priority !== pr) return false;
+      if (due === 'overdue' && !(isOpen(t) && t.due_date && t.due_date < S.today)) return false;
+      if (due === 'today' && t.due_date !== S.today) return false;
+      if (due === 'week' && !(t.due_date && t.due_date >= S.today && t.due_date <= S.week)) return false;
+      if (due === 'none' && t.due_date) return false;
+      if (q && (t.id + ' ' + t.title + ' ' + (t.linear_identifier || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) {
+      return RANK[a.priority] - RANK[b.priority] || (a.due_date || '9').localeCompare(b.due_date || '9');
+    });
+  }
+  function meta(t) {
+    var late = isOpen(t) && t.due_date && t.due_date < S.today;
+    return h('div', { class: 'meta' },
+      h('span', { text: t.id }),
+      t.priority !== 'none' ? h('span', { class: 'p-' + t.priority, text: t.priority }) : null,
+      t.due_date ? h('span', { class: late ? 'late' : null, text: (late ? 'overdue ' : 'due ') + t.due_date }) : null);
+  }
+  function tab(key, text) {
+    return h('button', { 'aria-pressed': String(S.project === key), text: text, onclick: function () { S.project = key; render(); } });
+  }
+  function render() {
+    var list = visible(), main = $('main'), body, board;
+    $('tabs').replaceChildren(tab('', 'All'));
+    S.projects.forEach(function (p) { if (!p.archived) $('tabs').append(tab(p.key, p.name + ' (' + p.open_tasks + ')')); });
+    if (!list.length) { main.replaceChildren(h('p', { class: 'empty', text: 'No tasks match.' })); return; }
+    if ($('view').value === 'list') {
+      body = h('tbody');
+      list.forEach(function (t) {
+        body.append(h('tr', null,
+          h('td', null, h('button', { text: t.id, onclick: function () { show(t.id); } })),
+          h('td', { text: t.title }),
+          h('td', { text: LABEL[t.status] }),
+          h('td', { class: 'p-' + t.priority, text: t.priority === 'none' ? '' : t.priority }),
+          h('td', { class: isOpen(t) && t.due_date && t.due_date < S.today ? 'late' : null, text: t.due_date || '' })));
+      });
+      main.replaceChildren(h('div', { class: 'wrap' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', { text: 'Id' }), h('th', { text: 'Title' }), h('th', { text: 'Status' }), h('th', { text: 'Priority' }), h('th', { text: 'Due' }))), body)));
+      return;
+    }
+    board = h('div', { id: 'board' });
+    Object.keys(LABEL).forEach(function (s) {
+      var items = list.filter(function (t) { return t.status === s; }), col;
+      if (!items.length) return;
+      col = h('section', { class: 'col' }, h('h2', { text: LABEL[s] + ' (' + items.length + ')' }));
+      items.forEach(function (t) {
+        col.append(h('button', { class: 'card', onclick: function () { show(t.id); } }, h('div', { text: t.title }), meta(t)));
+      });
+      board.append(col);
+    });
+    main.replaceChildren(board);
+  }
+  function block(title, lines) {
+    var d = h('div', null, h('h3', { text: title }));
+    lines.forEach(function (line) { d.append(h('pre', { text: line })); });
+    return lines.length ? d : null;
+  }
+  function show(id) {
+    var path = '/api/tasks/' + encodeURIComponent(id);
+    api(path).then(function (t) {
+      var sel = h('select', { 'aria-label': 'Status' });
+      Object.keys(LABEL).forEach(function (k) { sel.append(h('option', { value: k, text: LABEL[k], selected: k === t.status ? '' : null })); });
+      sel.addEventListener('change', function () {
+        api(path, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: sel.value }) }).then(load);
+      });
+      $('detail').replaceChildren(
+        h('form', { method: 'dialog' }, h('button', { text: 'Close' })),
+        h('h2', { text: t.title }),
+        sel, meta(t),
+        t.url && /^https?:\/\//i.test(t.url) ? h('p', null, h('a', { href: t.url, target: '_blank', rel: 'noopener noreferrer', text: t.url })) : null,
+        t.description ? h('pre', { text: t.description }) : null,
+        block('Sub-tasks', (t.subtasks || []).map(function (s) { return s.id + '  ' + LABEL[s.status] + '  ' + s.title; })),
+        block('Comments', (t.comments || []).map(function (c) { return when(c.created_at) + '  ' + c.author + '\n' + c.body; })),
+        block('Activity', (t.activity || []).map(function (a) { return when(a.at) + '  ' + a.actor + ' ' + a.action + (a.changes ? '  ' + JSON.stringify(a.changes) : ''); })));
+      $('detail').showModal();
+    });
+  }
+
+  fill('status', [['open', 'Open'], ['all', 'All']].concat(Object.keys(LABEL).map(function (k) { return [k, LABEL[k]]; })));
+  fill('priority', [['', 'Any priority'], ['urgent', 'Urgent'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['none', 'No priority']]);
+  fill('due', [['', 'Any due date'], ['overdue', 'Overdue'], ['today', 'Due today'], ['week', 'Due in 7 days'], ['none', 'No due date']]);
+  $('view').addEventListener('change', render);
+  $('q').addEventListener('input', render);
+  $('revoke').addEventListener('submit', function (e) {
+    if (!confirm('Sign out everywhere? Every connected app has to be connected again.')) e.preventDefault();
+  });
+  load();
+})();
+</script>
+</body>
+</html>

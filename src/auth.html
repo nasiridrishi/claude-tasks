@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{title}}</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+main { width: min(24rem, 90vw); }
+h1 { font-size: 1.3rem; }
+input[type=password] { display: block; width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; margin: .3rem 0 1rem; }
+button { font: inherit; padding: .55rem 1.1rem; cursor: pointer; }
+.error { color: #c62828; }
+@media (prefers-color-scheme: dark) { .error { color: #ef9a9a; } }
+</style>
+</head>
+<body>
+<main>
+<h1>{{title}}</h1>
+<p>{{intro}}</p>
+<p class="error" role="alert">{{error}}</p>
+{{form}}
+</main>
+</body>
+</html>

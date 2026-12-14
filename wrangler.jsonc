@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "claude-tasks",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "claude-tasks", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID" }
+  ],
+  // Time zone that decides what "today" and "overdue" mean.
+  "vars": { "TIMEZONE": "UTC" },
+  "observability": { "enabled": true }
+}
